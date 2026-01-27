@@ -425,9 +425,9 @@
                     <label><i class="fas fa-redo-alt"></i> 重复抽取</label>
                     <div class="checkbox-group">
                         <input type="checkbox" id="allowDuplicates">
-                        <label for="allowDuplicates">允许同一人中奖多次</label>
+                        <label for="allowDuplicates">允许同一人中签多次</label>
                     </div>
-                    <div class="hint">如果取消勾选，同一人只能中奖一次</div>
+                    <div class="hint">如果取消勾选，同一人只能中签一次</div>
                 </div>
                 
                 <div class="setting-group">
@@ -451,7 +451,7 @@
 黎金萍
 段卫华
 董元妃</textarea>
-                        <div class="hint">每行一个名字，也可以包含编号（如：001 张三）</div>
+                        <div class="hint">每行一个名字，也可以包含编号（如：001 厉飞羽）</div>
                     </div>
                 </div>
                 
@@ -589,7 +589,7 @@
                     // 允许重复时，剩余人数等于总人数
                     remainingCandidates = totalCandidates;
                 } else {
-                    // 不允许重复时，剩余人数等于总人数减去已中奖人数
+                    // 不允许重复时，剩余人数等于总人数减去已中签人数
                     remainingCandidates = Math.max(0, totalCandidates - totalWinners);
                 }
                 
@@ -676,7 +676,7 @@
                         if (drawnCount >= winnersCount) {
                             setTimeout(() => {
                                 stopDrawing();
-                                // 添加获奖者到结果列表
+                                // 添加中签者到结果列表
                                 winners.push(...newWinners);
                                 displayWinners();
                                 updateCandidateStats();
@@ -693,7 +693,7 @@
                 drawingAnimation.style.display = 'none';
             }
             
-            // 显示获奖者
+            // 显示中签者
             function displayWinners() {
                 if (winners.length === 0) {
                     resultsList.innerHTML = `
@@ -740,4 +740,5 @@
         });
     </script>
 </body>
+
 </html>

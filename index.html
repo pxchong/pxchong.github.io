@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>物业测试随机抽签应用</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        header {
+            background: linear-gradient(90deg, #6a11cb, #2575fc);
+            color: white;
+            padding: 25px 30px;
+            text-align: center;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+        
+        h1 i {
+            color: #FFD700;
+        }
+        
+        .subtitle {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            font-weight: 300;
+        }
+        
+        .main-content {
+            display: flex;
+            flex-wrap: wrap;
+            padding: 0;
+        }
+        
+        .settings-panel {
+            flex: 1;
+            min-width: 300px;
+            padding: 30px;
+            background-color: #f8f9fa;
+            border-right: 1px solid #eaeaea;
+        }
+        
+        .results-panel {
+            flex: 2;
+            min-width: 300px;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .panel-title {
+            font-size: 1.5rem;
+            color: #2575fc;
+            margin-bottom: 25px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eaeaea;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .panel-title i {
+            color: #6a11cb;
+        }
+        
+        .setting-group {
+            margin-bottom: 25px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #444;
+        }
+        
+        .input-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        input[type="number"] {
+            width: 100px;
+            padding: 12px 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+        
+        input[type="number"]:focus {
+            border-color: #6a11cb;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(106, 17, 203, 0.1);
+        }
+        
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            accent-color: #6a11cb;
+        }
+        
+        .candidates-list {
+            margin-top: 20px;
+        }
+        
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+            resize: vertical;
+            transition: all 0.3s;
+        }
+        
+        textarea:focus {
+            border-color: #6a11cb;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(106, 17, 203, 0.1);
+        }
+        
+        .hint {
+            font-size: 0.85rem;
+            color: #666;
+            margin-top: 8px;
+            font-style: italic;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 30px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 14px 28px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            flex: 1;
+            min-width: 150px;
+        }
+        
+        .primary-btn {
+            background: linear-gradient(90deg, #6a11cb, #2575fc);
+            color: white;
+        }
+        
+        .primary-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 7px 14px rgba(106, 17, 203, 0.2);
+        }
+        
+        .secondary-btn {
+            background-color: #f0f0f0;
+            color: #333;
+        }
+        
+        .secondary-btn:hover {
+            background-color: #e0e0e0;
+        }
+        
+        .results-container {
+            flex: 1;
+            margin-top: 20px;
+            overflow-y: auto;
+            max-height: 500px;
+            border-radius: 10px;
+            background-color: #f8f9fa;
+            padding: 20px;
+        }
+        
+        .result-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 15px;
+        }
+        
+        .winner-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px 15px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+            border-top: 5px solid #6a11cb;
+            animation: fadeIn 0.5s ease-out;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .winner-number {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background-color: #2575fc;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+        
+        .winner-name {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #333;
+            margin: 15px 0 5px;
+        }
+        
+        .winner-id {
+            font-size: 0.9rem;
+            color: #666;
+        }
+        
+        .drawing-animation {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+        
+        .drawing-content {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(106, 17, 203, 0.7); }
+            70% { box-shadow: 0 0 0 20px rgba(106, 17, 203, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(106, 17, 203, 0); }
+        }
+        
+        .drawing-name {
+            font-size: 2.5rem;
+            color: #6a11cb;
+            margin: 20px 0;
+            font-weight: bold;
+            min-height: 60px;
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 30px;
+            padding: 15px;
+            background-color: #f0f8ff;
+            border-radius: 10px;
+            border: 1px solid #e0f0ff;
+        }
+        
+        .stat-item {
+            text-align: center;
+            flex: 1;
+        }
+        
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #2575fc;
+        }
+        
+        .stat-label {
+            font-size: 0.9rem;
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-size: 0.9rem;
+            border-top: 1px solid #eaeaea;
+            background-color: #f8f9fa;
+        }
+        
+        .empty-state {
+            text-align: center;
+            color: #999;
+            padding: 60px 20px;
+        }
+        
+        .empty-state i {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            color: #ddd;
+        }
+        
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+            }
+            
+            .settings-panel {
+                border-right: none;
+                border-bottom: 1px solid #eaeaea;
+            }
+            
+            h1 {
+                font-size: 2rem;
+            }
+            
+            .drawing-name {
+                font-size: 1.8rem;
+            }
+            
+            .result-list {
+                grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .button-group {
+                flex-direction: column;
+            }
+            
+            button {
+                width: 100%;
+            }
+            
+            .result-list {
+                grid-template-columns: 1fr;
+            }
+            
+            h1 {
+                font-size: 1.7rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-gift"></i> 物业测试随机抽签应用</h1>
+            <p class="subtitle">随机抽取幸运者，支持自定义抽签人数和去重设置</p>
+        </header>
+        
+        <div class="main-content">
+            <div class="settings-panel">
+                <h2 class="panel-title"><i class="fas fa-sliders-h"></i> 抽签设置</h2>
+                
+                <div class="setting-group">
+                    <label for="winnersCount"><i class="fas fa-users"></i> 抽签人数</label>
+                    <div class="input-group">
+                        <input type="number" id="winnersCount" min="1" max="5" value="3">
+                        <span>人</span>
+                    </div>
+                    <div class="hint">设置要抽取的幸运者人数（1-5）</div>
+                </div>
+                
+                <div class="setting-group">
+                    <label><i class="fas fa-redo-alt"></i> 重复抽取</label>
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="allowDuplicates">
+                        <label for="allowDuplicates">允许同一人中奖多次</label>
+                    </div>
+                    <div class="hint">如果取消勾选，同一人只能中奖一次</div>
+                </div>
+                
+                <div class="setting-group">
+                    <label for="candidatesList"><i class="fas fa-list-ol"></i> 候选人列表</label>
+                    <div class="candidates-list">
+                        <textarea id="candidatesList" placeholder="请输入候选人名单，每行一个名字（或使用默认名单）">陈耀堤
+谈细旭
+彭冲
+王龙俊
+秦韬
+陈飞
+刘丽霞
+张超
+邓宇
+孙超毅
+胡海洋
+朱朝阳
+梁伟新
+刘清
+周媚
+黎金萍
+段卫华
+董元妃</textarea>
+                        <div class="hint">每行一个名字，也可以包含编号（如：001 张三）</div>
+                    </div>
+                </div>
+                
+                <div class="button-group">
+                    <button id="drawBtn" class="primary-btn">
+                        <i class="fas fa-random"></i> 开始抽签
+                    </button>
+                    <button id="resetBtn" class="secondary-btn">
+                        <i class="fas fa-redo"></i> 重置结果
+                    </button>
+                </div>
+                
+                <div class="stats">
+                    <div class="stat-item">
+                        <div class="stat-value" id="totalCandidates">18</div>
+                        <div class="stat-label">总候选人</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="totalWinners">0</div>
+                        <div class="stat-label">已抽中</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="remainingCandidates">18</div>
+                        <div class="stat-label">剩余可抽</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="results-panel">
+                <h2 class="panel-title"><i class="fas fa-trophy"></i> 抽签结果</h2>
+                
+                <div class="results-container">
+                    <div id="resultsList" class="result-list">
+                        <div class="empty-state">
+                            <i class="fas fa-gift"></i>
+                            <h3>暂无抽签结果</h3>
+                            <p>点击"开始抽签"按钮抽取幸运者</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="drawingAnimation" class="drawing-animation">
+            <div class="drawing-content">
+                <h2><i class="fas fa-star"></i> 正在抽签中...</h2>
+                <div class="drawing-name" id="drawingName">-</div>
+                <p>请稍候，系统正在随机选择幸运者</p>
+                <div class="button-group" style="margin-top: 30px;">
+                    <button id="stopDrawingBtn" class="primary-btn">
+                        <i class="fas fa-stop-circle"></i> 停止动画
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <footer>
+            <p>随机抽签应用 &copy; 2023 | 支持多轮抽签和去重设置 | 兼容PC端和移动端</p>
+        </footer>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // DOM元素
+            const winnersCountInput = document.getElementById('winnersCount');
+            const allowDuplicatesCheckbox = document.getElementById('allowDuplicates');
+            const candidatesListTextarea = document.getElementById('candidatesList');
+            const drawBtn = document.getElementById('drawBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const resultsList = document.getElementById('resultsList');
+            const drawingAnimation = document.getElementById('drawingAnimation');
+            const drawingName = document.getElementById('drawingName');
+            const stopDrawingBtn = document.getElementById('stopDrawingBtn');
+            const totalCandidatesEl = document.getElementById('totalCandidates');
+            const totalWinnersEl = document.getElementById('totalWinners');
+            const remainingCandidatesEl = document.getElementById('remainingCandidates');
+            
+            // 状态变量
+            let allCandidates = [];
+            let winners = [];
+            let isDrawing = false;
+            let drawInterval;
+            
+            // 初始化
+            updateCandidateStats();
+            
+            // 事件监听
+            drawBtn.addEventListener('click', startDrawing);
+            resetBtn.addEventListener('click', resetResults);
+            stopDrawingBtn.addEventListener('click', stopDrawing);
+            winnersCountInput.addEventListener('change', validateWinnersCount);
+            candidatesListTextarea.addEventListener('input', updateCandidateStats);
+            allowDuplicatesCheckbox.addEventListener('change', updateCandidateStats);
+            
+            // 验证抽签人数
+            function validateWinnersCount() {
+                let count = parseInt(winnersCountInput.value);
+                if (isNaN(count) || count < 1) {
+                    winnersCountInput.value = 1;
+                } else if (count > 5) {
+                    winnersCountInput.value = 5;
+                }
+                updateCandidateStats();
+            }
+            
+            // 更新候选人统计
+            function updateCandidateStats() {
+                // 解析候选人列表
+                const candidatesText = candidatesListTextarea.value.trim();
+                allCandidates = candidatesText.split('\n')
+                    .map(line => line.trim())
+                    .filter(line => line.length > 0)
+                    .map((line, index) => {
+                        // 检查行是否包含编号
+                        const parts = line.split(/\s+/);
+                        if (parts.length >= 2 && /^\d+$/.test(parts[0])) {
+                            return {
+                                id: parts[0],
+                                name: parts.slice(1).join(' ')
+                            };
+                        } else {
+                            return {
+                                id: String(index + 1).padStart(3, '0'),
+                                name: line
+                            };
+                        }
+                    });
+                
+                const totalCandidates = allCandidates.length;
+                const totalWinners = winners.length;
+                
+                // 计算剩余可抽取人数
+                let remainingCandidates;
+                if (allowDuplicatesCheckbox.checked) {
+                    // 允许重复时，剩余人数等于总人数
+                    remainingCandidates = totalCandidates;
+                } else {
+                    // 不允许重复时，剩余人数等于总人数减去已中奖人数
+                    remainingCandidates = Math.max(0, totalCandidates - totalWinners);
+                }
+                
+                // 更新显示
+                totalCandidatesEl.textContent = totalCandidates;
+                totalWinnersEl.textContent = totalWinners;
+                remainingCandidatesEl.textContent = remainingCandidates;
+                
+                // 如果剩余可抽取人数为0，禁用抽签按钮
+                if (remainingCandidates === 0) {
+                    drawBtn.disabled = true;
+                    drawBtn.innerHTML = '<i class="fas fa-ban"></i> 无候选人可抽';
+                    drawBtn.style.opacity = '0.6';
+                } else {
+                    drawBtn.disabled = false;
+                    drawBtn.innerHTML = '<i class="fas fa-random"></i> 开始抽签';
+                    drawBtn.style.opacity = '1';
+                }
+            }
+            
+            // 开始抽签
+            function startDrawing() {
+                const winnersCount = parseInt(winnersCountInput.value);
+                const allowDuplicates = allowDuplicatesCheckbox.checked;
+                
+                // 检查候选人数量
+                if (allCandidates.length === 0) {
+                    alert('请添加至少一个候选人！');
+                    return;
+                }
+                
+                // 检查抽签人数是否超过可抽取人数
+                if (!allowDuplicates && winnersCount > allCandidates.length - winners.length) {
+                    alert(`不允许重复抽取时，最多只能抽取 ${allCandidates.length - winners.length} 人！`);
+                    return;
+                }
+                
+                // 重置结果（如果允许重复且已经抽取过，不清空结果）
+                if (!allowDuplicates && winners.length > 0 && winnersCount > allCandidates.length - winners.length) {
+                    if (!confirm('当前设置下无法抽取指定人数，是否重置结果重新抽取？')) {
+                        return;
+                    }
+                    resetResults();
+                }
+                
+                // 开始抽签动画
+                isDrawing = true;
+                drawingAnimation.style.display = 'flex';
+                
+                // 准备抽签
+                const availableCandidates = allowDuplicates 
+                    ? allCandidates 
+                    : allCandidates.filter(candidate => 
+                        !winners.some(winner => winner.id === candidate.id && winner.name === candidate.name));
+                
+                let drawnCount = 0;
+                const newWinners = [];
+                
+                // 抽签动画
+                drawInterval = setInterval(() => {
+                    if (availableCandidates.length === 0) {
+                        stopDrawing();
+                        return;
+                    }
+                    
+                    // 随机选择一个候选人
+                    const randomIndex = Math.floor(Math.random() * availableCandidates.length);
+                    const selectedCandidate = availableCandidates[randomIndex];
+                    
+                    // 显示动画
+                    drawingName.textContent = `${selectedCandidate.name} (${selectedCandidate.id})`;
+                    
+                    // 每10次动画抽出一个结果
+                    if (drawnCount < winnersCount && Math.random() < 0.1) {
+                        newWinners.push(selectedCandidate);
+                        drawnCount++;
+                        
+                        // 如果不允许重复，从可用列表中移除
+                        if (!allowDuplicates) {
+                            availableCandidates.splice(randomIndex, 1);
+                        }
+                        
+                        // 如果抽够了人数，停止动画
+                        if (drawnCount >= winnersCount) {
+                            setTimeout(() => {
+                                stopDrawing();
+                                // 添加获奖者到结果列表
+                                winners.push(...newWinners);
+                                displayWinners();
+                                updateCandidateStats();
+                            }, 1000);
+                        }
+                    }
+                }, 100);
+            }
+            
+            // 停止抽签动画
+            function stopDrawing() {
+                isDrawing = false;
+                clearInterval(drawInterval);
+                drawingAnimation.style.display = 'none';
+            }
+            
+            // 显示获奖者
+            function displayWinners() {
+                if (winners.length === 0) {
+                    resultsList.innerHTML = `
+                        <div class="empty-state">
+                            <i class="fas fa-gift"></i>
+                            <h3>暂无抽签结果</h3>
+                            <p>点击"开始抽签"按钮抽取幸运者</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                resultsList.innerHTML = '';
+                
+                winners.forEach((winner, index) => {
+                    const winnerCard = document.createElement('div');
+                    winnerCard.className = 'winner-card';
+                    winnerCard.style.animationDelay = `${index * 0.1}s`;
+                    winnerCard.innerHTML = `
+                        <div class="winner-number">${index + 1}</div>
+                        <div class="winner-name">${winner.name}</div>
+                        <div class="winner-id">编号: ${winner.id}</div>
+                        <div style="margin-top: 10px; color: #6a11cb; font-size: 0.9rem;">
+                            <i class="fas fa-crown"></i> 幸运者
+                        </div>
+                    `;
+                    resultsList.appendChild(winnerCard);
+                });
+            }
+            
+            // 重置结果
+            function resetResults() {
+                if (winners.length === 0) return;
+                
+                if (confirm('确定要清空所有抽签结果吗？')) {
+                    winners = [];
+                    displayWinners();
+                    updateCandidateStats();
+                }
+            }
+            
+            // 初始显示
+            displayWinners();
+        });
+    </script>
+</body>
+</html>

@@ -170,6 +170,54 @@
             font-style: italic;
         }
         
+        .candidates-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .candidates-header label {
+            margin-bottom: 0;
+        }
+        
+        .candidates-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .save-status {
+            font-size: 0.8rem;
+            color: #1a9c4a;
+            opacity: 0;
+            transition: opacity 0.3s;
+            white-space: nowrap;
+        }
+        
+        .save-status.show {
+            opacity: 1;
+        }
+        
+        .link-btn {
+            flex: 0 0 auto;
+            min-width: auto;
+            width: auto;
+            padding: 4px 8px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #6a11cb;
+            background: transparent;
+            border-radius: 6px;
+        }
+        
+        .link-btn:hover {
+            background: rgba(106, 17, 203, 0.08);
+            transform: none;
+            box-shadow: none;
+        }
+        
         .button-group {
             display: flex;
             gap: 15px;
@@ -431,7 +479,15 @@
                 </div>
                 
                 <div class="setting-group">
-                    <label for="candidatesList"><i class="fas fa-list-ol"></i> 候选人列表</label>
+                    <div class="candidates-header">
+                        <label for="candidatesList"><i class="fas fa-list-ol"></i> 候选人列表</label>
+                        <div class="candidates-actions">
+                            <span class="save-status" id="saveStatus"></span>
+                            <button type="button" id="restoreDefaultBtn" class="link-btn" title="恢复为页面内置的默认名单">
+                                <i class="fas fa-undo-alt"></i> 恢复默认名单
+                            </button>
+                        </div>
+                    </div>
                     <div class="candidates-list">
                         <textarea id="candidatesList" placeholder="请输入候选人名单，每行一个名字（或使用默认名单）">陈耀堤
 谈细旭
@@ -451,7 +507,7 @@
 黎金萍
 段卫华
 董元妃</textarea>
-                        <div class="hint">每行一个名字，也可以包含编号（如：001 厉飞雨）</div>
+                        <div class="hint">每行一个名字，也可以包含编号（如：001 厉飞雨）；修改后会自动保存在当前浏览器</div>
                     </div>
                 </div>
                 
@@ -528,6 +584,8 @@
             const totalCandidatesEl = document.getElementById('totalCandidates');
             const totalWinnersEl = document.getElementById('totalWinners');
             const remainingCandidatesEl = document.getElementById('remainingCandidates');
+            const saveStatusEl = document.getElementById('saveStatus');
+            const restoreDefaultBtn = document.getElementById('restoreDefaultBtn');
             
             // 状态变量
             let allCandidates = [];
@@ -535,7 +593,15 @@
             let isDrawing = false;
             let drawInterval;
             
-            // 初始化
+            // 候选人名单本地保存（localStorage）
+            const STORAGE_KEY = 'luckyDraw.candidates.v1';
+            // 页面内置的默认名单（HTML 中 textarea 的初始内容），不会被保存内容覆盖
+            const defaultCandidatesText = candidatesListTextarea.value;
+            let saveTimer = null;
+            let statusTimer = null;
+
+            // 初始化：先恢复上次保存的名单，再计算统计
+            restoreSavedCandidates();
             updateCandidateStats();
             
             // 事件监听
@@ -543,8 +609,71 @@
             resetBtn.addEventListener('click', resetResults);
             stopDrawingBtn.addEventListener('click', stopDrawing);
             winnersCountInput.addEventListener('change', validateWinnersCount);
-            candidatesListTextarea.addEventListener('input', updateCandidateStats);
+            candidatesListTextarea.addEventListener('input', function() {
+                updateCandidateStats();
+                scheduleSaveCandidates();
+            });
+            candidatesListTextarea.addEventListener('blur', persistCandidates);
             allowDuplicatesCheckbox.addEventListener('change', updateCandidateStats);
+            restoreDefaultBtn.addEventListener('click', restoreDefaultCandidates);
+            window.addEventListener('beforeunload', function() {
+                if (saveTimer) persistCandidates();
+            });
+            
+            // 读取上次保存的名单
+            function restoreSavedCandidates() {
+                try {
+                    const saved = window.localStorage.getItem(STORAGE_KEY);
+                    // 只要保存过就还原（包括用户主动清空的情况）
+                    if (saved !== null) {
+                        candidatesListTextarea.value = saved;
+                    }
+                } catch (e) {
+                    // 浏览器禁用本地存储时忽略，使用默认名单
+                }
+            }
+            
+            // 显示保存状态提示
+            function showSaveStatus(message, isError) {
+                if (!saveStatusEl) return;
+                saveStatusEl.textContent = message;
+                saveStatusEl.style.color = isError ? '#d93025' : '#1a9c4a';
+                saveStatusEl.classList.add('show');
+                clearTimeout(statusTimer);
+                statusTimer = setTimeout(function() {
+                    saveStatusEl.classList.remove('show');
+                }, 2000);
+            }
+            
+            // 把当前名单写入本地存储
+            function persistCandidates() {
+                try {
+                    window.localStorage.setItem(STORAGE_KEY, candidatesListTextarea.value);
+                    showSaveStatus('已保存到本浏览器', false);
+                    saveTimer = null;
+                    return true;
+                } catch (e) {
+                    showSaveStatus('保存失败：浏览器禁用了本地存储', true);
+                    saveTimer = null;
+                    return false;
+                }
+            }
+            
+            // 输入时延迟保存，避免频繁写入
+            function scheduleSaveCandidates() {
+                clearTimeout(saveTimer);
+                saveTimer = setTimeout(persistCandidates, 400);
+            }
+            
+            // 恢复页面内置的默认名单
+            function restoreDefaultCandidates() {
+                if (!confirm('确定恢复为默认名单吗？当前自定义名单将被覆盖。')) {
+                    return;
+                }
+                candidatesListTextarea.value = defaultCandidatesText;
+                persistCandidates();
+                updateCandidateStats();
+            }
             
             // 验证抽签人数
             function validateWinnersCount() {

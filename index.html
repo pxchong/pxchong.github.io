@@ -188,6 +188,11 @@
             gap: 8px;
         }
         
+        .save-tip {
+            min-height: 1.1em;
+            margin-top: 4px;
+        }
+        
         .save-status {
             font-size: 0.8rem;
             color: #1a9c4a;
@@ -482,7 +487,9 @@
                     <div class="candidates-header">
                         <label for="candidatesList"><i class="fas fa-list-ol"></i> 候选人列表</label>
                         <div class="candidates-actions">
-                            <span class="save-status" id="saveStatus"></span>
+                            <button type="button" id="syncCloudBtn" class="link-btn" title="从云端拉取最新名单" style="display: none;">
+                                <i class="fas fa-cloud-download-alt"></i> 同步
+                            </button>
                             <button type="button" id="restoreDefaultBtn" class="link-btn" title="恢复为页面内置的默认名单">
                                 <i class="fas fa-undo-alt"></i> 恢复默认名单
                             </button>
@@ -506,7 +513,8 @@
 周媚
 黎金萍
 段卫华</textarea>
-                        <div class="hint">每行一个名字，也可以包含编号；修改后会自动保存在当前浏览器</div>
+                        <div class="hint" id="listHint">每行一个名字，也可以包含编号；修改后会自动保存在当前浏览器</div>
+                        <div class="save-tip"><span class="save-status" id="saveStatus"></span></div>
                     </div>
                 </div>
                 
@@ -585,6 +593,7 @@
             const remainingCandidatesEl = document.getElementById('remainingCandidates');
             const saveStatusEl = document.getElementById('saveStatus');
             const restoreDefaultBtn = document.getElementById('restoreDefaultBtn');
+            const syncCloudBtn = document.getElementById('syncCloudBtn');
             
             // 状态变量
             let allCandidates = [];
@@ -598,10 +607,35 @@
             const defaultCandidatesText = candidatesListTextarea.value;
             let saveTimer = null;
             let statusTimer = null;
+            let cloudBusy = false;
 
-            // 初始化：先恢复上次保存的名单，再计算统计
+            // ===== 云端共享名单配置（jsonbin.io）=====
+            // binId / masterKey 为空时退化为“仅本浏览器保存”
+            const CLOUD_CONFIG = {
+                base: 'https://api.jsonbin.io/v3/b',
+                binId: '',
+                masterKey: '',
+                timeout: 8000
+            };
+            // 允许用 URL 参数临时覆盖，便于本地联调与自测
+            (function applyCloudOverrides() {
+                const q = new URLSearchParams(window.location.search);
+                if (q.get('cloudBase')) { CLOUD_CONFIG.base = q.get('cloudBase'); }
+                if (q.get('binId')) { CLOUD_CONFIG.binId = q.get('binId'); }
+                if (q.get('key')) { CLOUD_CONFIG.masterKey = q.get('key'); }
+            })();
+
+            // 初始化：先恢复上次保存的名单，再计算统计，最后拉取云端最新
             restoreSavedCandidates();
             updateCandidateStats();
+            if (cloudReady()) {
+                if (syncCloudBtn) { syncCloudBtn.style.display = ''; }
+                const hintEl = document.getElementById('listHint');
+                if (hintEl) {
+                    hintEl.textContent = '每行一个名字，也可以包含编号；修改后自动同步到云端，所有人打开都能看到';
+                }
+                pullCloudCandidates(true);
+            }
             
             // 事件监听
             drawBtn.addEventListener('click', startDrawing);
@@ -615,6 +649,11 @@
             candidatesListTextarea.addEventListener('blur', persistCandidates);
             allowDuplicatesCheckbox.addEventListener('change', updateCandidateStats);
             restoreDefaultBtn.addEventListener('click', restoreDefaultCandidates);
+            if (syncCloudBtn) {
+                syncCloudBtn.addEventListener('click', function() {
+                    pullCloudCandidates(false);
+                });
+            }
             window.addEventListener('beforeunload', function() {
                 if (saveTimer) persistCandidates();
             });
@@ -658,10 +697,14 @@
                 }
             }
             
-            // 输入时延迟保存，避免频繁写入
+            // 输入时延迟保存：先落本地，再推云端
             function scheduleSaveCandidates() {
                 clearTimeout(saveTimer);
-                saveTimer = setTimeout(persistCandidates, 400);
+                saveTimer = setTimeout(function() {
+                    saveTimer = null;
+                    persistCandidates();
+                    pushCloudCandidates();
+                }, 600);
             }
             
             // 恢复页面内置的默认名单
@@ -672,6 +715,97 @@
                 candidatesListTextarea.value = defaultCandidatesText;
                 persistCandidates();
                 updateCandidateStats();
+                pushCloudCandidates();
+            }
+            
+            // ===== 云端共享名单 =====
+            function cloudReady() {
+                return !!(CLOUD_CONFIG.binId && CLOUD_CONFIG.masterKey);
+            }
+            
+            function cloudUrl(suffix) {
+                return CLOUD_CONFIG.base.replace(/\/+$/, '') + '/' + CLOUD_CONFIG.binId + (suffix || '');
+            }
+            
+            // 带超时的 fetch，避免网络异常时界面一直等待
+            function fetchWithTimeout(url, options) {
+                const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                const opts = Object.assign({}, options || {});
+                if (controller) {
+                    opts.signal = controller.signal;
+                    setTimeout(function() {
+                        controller.abort();
+                    }, CLOUD_CONFIG.timeout);
+                }
+                return fetch(url, opts);
+            }
+            
+            // 名单数组转文本
+            function listToText(list) {
+                if (!Array.isArray(list)) return '';
+                return list.filter(function(x) {
+                    return typeof x === 'string' && x.trim() !== '';
+                }).join('\n');
+            }
+            
+            // 从云端拉取名单（silent 为 true 时静默失败，用于页面初始化）
+            function pullCloudCandidates(silent) {
+                if (!cloudReady() || cloudBusy) return Promise.resolve(false);
+                cloudBusy = true;
+                return fetchWithTimeout(cloudUrl('/latest'), {
+                    method: 'GET',
+                    headers: { 'X-Master-Key': CLOUD_CONFIG.masterKey },
+                    cache: 'no-store'
+                }).then(function(res) {
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return res.json();
+                }).then(function(data) {
+                    const record = data && data.record ? data.record : data;
+                    const list = record && record.candidates;
+                    if (!Array.isArray(list)) throw new Error('云端数据格式不正确');
+                    const text = listToText(list);
+                    if (text !== candidatesListTextarea.value) {
+                        candidatesListTextarea.value = text;
+                        updateCandidateStats();
+                    }
+                    if (!silent) showSaveStatus('已从云端同步', false);
+                    return true;
+                }).catch(function(err) {
+                    if (!silent) showSaveStatus('云端同步失败：' + err.message, true);
+                    return false;
+                }).then(function(ok) {
+                    cloudBusy = false;
+                    return ok;
+                });
+            }
+            
+            // 把当前名单推送到云端
+            function pushCloudCandidates() {
+                if (!cloudReady()) return Promise.resolve(false);
+                const lines = candidatesListTextarea.value.split('\n').map(function(x) {
+                    return x.trim();
+                }).filter(function(x) {
+                    return x !== '';
+                });
+                const payload = {
+                    candidates: lines,
+                    updatedAt: new Date().toISOString()
+                };
+                return fetchWithTimeout(cloudUrl(''), {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Master-Key': CLOUD_CONFIG.masterKey
+                    },
+                    body: JSON.stringify(payload)
+                }).then(function(res) {
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    showSaveStatus('已同步到云端（所有人可见）', false);
+                    return true;
+                }).catch(function(err) {
+                    showSaveStatus('云端同步失败，已存本机', true);
+                    return false;
+                });
             }
             
             // 验证抽签人数
